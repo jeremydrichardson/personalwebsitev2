@@ -1,9 +1,86 @@
 .siteNavigation {
   text-transform: uppercase;
-  /* background-color: #fff; */
 }
 
 .siteNavigation ul {
   margin: 0;
   padding: 0;
+}
+
+/*
+ * Stretchy indicator.
+ * The edge in the direction of travel leaves first and overshoots, the
+ * trailing edge follows late, so the bar stretches like a rubber band
+ * across the gap and then snaps back to the link's width.
+ */
+.list {
+  position: relative;
+
+  --fast: 0.32s;
+  --slow: 0.5s;
+  --lag: 0.09s;
+  --snap: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --drag: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.indicator {
+  position: absolute;
+  bottom: 0.3rem;
+  left: var(--indicator-left);
+  right: var(--indicator-right);
+  height: 3px;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, #0700b8 0%, #00ff88 100%);
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: center;
+}
+
+.list[data-visible="true"] .indicator {
+  opacity: 1;
+}
+
+/* Moving right: right edge leads, left edge drags behind. */
+.list[data-ready="true"][data-dir="right"] .indicator {
+  transition:
+    right var(--fast) var(--snap),
+    left var(--slow) var(--drag) var(--lag),
+    opacity 0.2s ease;
+}
+
+/* Moving left: left edge leads, right edge drags behind. */
+.list[data-ready="true"][data-dir="left"] .indicator {
+  transition:
+    left var(--fast) var(--snap),
+    right var(--slow) var(--drag) var(--lag),
+    opacity 0.2s ease;
+}
+
+/* A little wobble on hover so the text joins in on the fun. */
+.list a {
+  transition:
+    color 0.2s ease,
+    transform 0.35s var(--snap);
+}
+
+.list li:hover a,
+.list a:focus-visible {
+  color: #0700b8;
+  transform: translateY(-2px);
+}
+
+.list a[aria-current="page"] {
+  color: #000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list[data-ready="true"] .indicator,
+  .list a {
+    transition: opacity 0.2s ease, color 0.2s ease;
+  }
+
+  .list li:hover a,
+  .list a:focus-visible {
+    transform: none;
+  }
 }
