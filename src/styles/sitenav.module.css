@@ -8,59 +8,105 @@
 }
 
 /*
- * Stretchy indicator.
- * The edge in the direction of travel leaves first and overshoots, the
- * trailing edge follows late, so the bar stretches like a rubber band
- * across the gap and then snaps back to the link's width.
+ * Stretchy indicator, built with CSS anchor positioning.
+ *
+ * The targeted item is the anchor --curr, the item targeted before it is
+ * --prev. The indicator's edges sit on whichever of the two is nearer the
+ * container's edges (min()), so for a moment it spans both items. Then the
+ * targeted item takes both names, the old one gives its name up, and the
+ * trailing edge springs over to close the gap.
  */
 .list {
   position: relative;
+  anchor-scope: --curr, --prev;
 
-  --fast: 0.32s;
-  --slow: 0.5s;
-  --lag: 0.09s;
-  --snap: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --drag: cubic-bezier(0.65, 0, 0.35, 1);
+  --spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1
+  );
+  --stretch-hold: 0.22s;
+}
+
+.current {
+  animation: setCurr var(--stretch-hold) steps(1) forwards;
+}
+
+.prev {
+  animation: setPrev var(--stretch-hold) steps(1) forwards;
+}
+
+@keyframes setCurr {
+  0% {
+    anchor-name: --curr;
+  }
+  100% {
+    anchor-name: --prev, --curr;
+  }
+}
+
+@keyframes setPrev {
+  0% {
+    anchor-name: --prev;
+  }
+  100% {
+    anchor-name: none;
+  }
 }
 
 .indicator {
   position: absolute;
-  bottom: 0.3rem;
-  left: var(--indicator-left);
-  right: var(--indicator-right);
+  /* Fall back to the current anchor when there is no previous one yet. */
+  left: calc(
+    min(anchor(--curr left), anchor(--prev left, anchor(--curr left))) + 0.4rem
+  );
+  right: calc(
+    min(anchor(--curr right), anchor(--prev right, anchor(--curr right))) +
+      0.4rem
+  );
+  bottom: calc(anchor(--curr bottom) + 0.3rem);
   height: 3px;
   border-radius: 999px;
   background-image: linear-gradient(90deg, #0700b8 0%, #00ff88 100%);
   pointer-events: none;
   opacity: 0;
-  transform-origin: center;
+  transition:
+    left 0.6s var(--spring),
+    right 0.6s var(--spring),
+    opacity 0.2s ease;
 }
 
 .list[data-visible="true"] .indicator {
   opacity: 1;
 }
 
-/* Moving right: right edge leads, left edge drags behind. */
-.list[data-ready="true"][data-dir="right"] .indicator {
-  transition:
-    right var(--fast) var(--snap),
-    left var(--slow) var(--drag) var(--lag),
-    opacity 0.2s ease;
-}
-
-/* Moving left: left edge leads, right edge drags behind. */
-.list[data-ready="true"][data-dir="left"] .indicator {
-  transition:
-    left var(--fast) var(--snap),
-    right var(--slow) var(--drag) var(--lag),
-    opacity 0.2s ease;
-}
-
-/* A little wobble on hover so the text joins in on the fun. */
+/* A little hop on hover so the text joins in on the fun. */
 .list a {
   transition:
     color 0.2s ease,
-    transform 0.35s var(--snap);
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .list li:hover a,
@@ -73,10 +119,28 @@
   color: #000;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .list[data-ready="true"] .indicator,
+/* Browsers without anchor positioning get a plain underline instead. */
+@supports not (anchor-name: --a) {
+  .indicator {
+    display: none;
+  }
+
   .list a {
-    transition: opacity 0.2s ease, color 0.2s ease;
+    border-bottom: 2px solid transparent;
+  }
+
+  .list li:hover a,
+  .list a[aria-current="page"] {
+    border-bottom-color: #0700b8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator,
+  .list a {
+    transition:
+      opacity 0.2s ease,
+      color 0.2s ease;
   }
 
   .list li:hover a,

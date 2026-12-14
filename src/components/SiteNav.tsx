@@ -2,13 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  type CSSProperties,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useState } from "react";
 import styles from "./../styles/sitenav.module.css";
 
 const links = [
@@ -25,91 +19,60 @@ const links = [
   },
 ];
 
-type Indicator = {
-  left: number;
-  right: number;
-  dir: "left" | "right";
-  visible: boolean;
-  ready: boolean;
-};
-
+/**
+ * Stretchy nav indicator, after "Elastic/Stretching UI With CSS Anchors"
+ * (blog.master.dev). CSS anchor positioning does all the geometry; this
+ * component only remembers which item is targeted now and which one was
+ * targeted just before, so CSS can stretch the indicator between them.
+ */
 export function SiteNav() {
   const pathname = usePathname() ?? "/";
-  const listRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
   const activeIndex = links.findIndex((l) => l.match(pathname));
 
-  const [indicator, setIndicator] = useState<Indicator>({
-    left: 0,
-    right: 0,
-    dir: "right",
-    visible: false,
-    ready: false,
+  // `current` is what the indicator points at: the hovered/focused item,
+  // or the current page when nothing is hovered.
+  const [{ current, prev }, setTarget] = useState({
+    current: activeIndex,
+    prev: -1,
   });
+  const [hovering, setHovering] = useState(false);
 
-  const moveTo = useCallback((index: number) => {
-    const list = listRef.current;
-    const item = itemRefs.current[index];
-    if (!list || !item) {
-      setIndicator((prev) => ({ ...prev, visible: false }));
-      return;
-    }
-    const left = item.offsetLeft;
-    const right = list.clientWidth - (item.offsetLeft + item.offsetWidth);
-    setIndicator((prev) => ({
-      left,
-      right,
-      dir: left < prev.left ? "left" : "right",
-      visible: true,
-      ready: prev.ready,
-    }));
-  }, []);
-
-  // Place the indicator under the current page without animating in,
-  // then enable transitions for everything after that.
-  useLayoutEffect(() => {
-    moveTo(activeIndex);
-    const id = requestAnimationFrame(() =>
-      setIndicator((prev) => ({ ...prev, ready: true })),
+  const target = (index: number) =>
+    setTarget((s) =>
+      s.current === index ? s : { current: index, prev: s.current },
     );
-    const onResize = () => moveTo(activeIndex);
-    window.addEventListener("resize", onResize);
-    return () => {
-      cancelAnimationFrame(id);
-      window.removeEventListener("resize", onResize);
-    };
-  }, [activeIndex, moveTo]);
+
+  const enter = (index: number) => {
+    setHovering(true);
+    target(index);
+  };
+
+  const rest = () => {
+    setHovering(false);
+    if (activeIndex !== -1) target(activeIndex);
+  };
+
+  const visible = hovering || activeIndex !== -1;
 
   return (
     <nav className={`site-navigation ${styles.siteNavigation}`}>
       <div
-        ref={listRef}
         className={styles.list}
-        onMouseLeave={() => moveTo(activeIndex)}
+        data-visible={visible}
+        onMouseLeave={rest}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-            moveTo(activeIndex);
-          }
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) rest();
         }}
-        style={
-          {
-            "--indicator-left": `${indicator.left}px`,
-            "--indicator-right": `${indicator.right}px`,
-          } as CSSProperties
-        }
-        data-dir={indicator.dir}
-        data-visible={indicator.visible}
-        data-ready={indicator.ready}
       >
         <ul>
           {links.map((link, i) => (
             <li
               key={link.href}
-              ref={(el) => {
-                itemRefs.current[i] = el;
-              }}
-              onMouseEnter={() => moveTo(i)}
-              onFocus={() => moveTo(i)}
+              className={
+                i === current ? styles.current : i === prev ? styles.prev : ""
+              }
+              onMouseEnter={() => enter(i)}
+              onFocus={() => enter(i)}
             >
               <Link
                 href={link.href}
