@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import styles from "./../styles/sitenav.module.css";
 
 const links = [
@@ -19,12 +19,6 @@ const links = [
   },
 ];
 
-// Each page renders its own SiteNav, so remember where the indicator was on
-// the previous page (only in the browser, across client-side navigations)
-// and stretch from there on arrival. This is what makes it animate on
-// touch screens, where there is no hover and a tap navigates straight away.
-let lastIndex: number | null = null;
-
 /**
  * Stretchy nav indicator, after "Elastic/Stretching UI With CSS Anchors"
  * (blog.master.dev). CSS anchor positioning does all the geometry; this
@@ -37,37 +31,22 @@ export function SiteNav() {
 
   // `current` is what the indicator points at: the hovered/focused item,
   // or the current page when nothing is hovered.
-  // On a client-side navigation, start where the previous page's indicator
-  // was. On first load lastIndex is null, matching the server render.
-  const [arrivedFrom] = useState(() =>
-    lastIndex !== null && lastIndex !== -1 && activeIndex !== -1
-      ? lastIndex
-      : activeIndex,
-  );
   const [{ current, prev }, setTarget] = useState({
-    current: arrivedFrom,
+    current: activeIndex,
     prev: -1,
   });
   const [hovering, setHovering] = useState(false);
 
-  useLayoutEffect(() => {
-    lastIndex = activeIndex;
-  }, [activeIndex]);
-
-  // Paint at the old position first, then let CSS stretch to the new one.
-  useLayoutEffect(() => {
-    if (arrivedFrom === activeIndex) return;
-    let raf = requestAnimationFrame(() => {
-      raf = requestAnimationFrame(() =>
-        setTarget((s) =>
-          s.current === arrivedFrom
-            ? { current: activeIndex, prev: arrivedFrom }
-            : s,
-        ),
-      );
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [arrivedFrom, activeIndex]);
+  // The nav lives in a layout, so it survives navigation: when the page
+  // changes, point at the new page's link (unless a tap already did).
+  const [shownPage, setShownPage] = useState(activeIndex);
+  if (shownPage !== activeIndex) {
+    setShownPage(activeIndex);
+    setHovering(false);
+    if (activeIndex !== -1 && current !== activeIndex) {
+      setTarget({ current: activeIndex, prev: current });
+    }
+  }
 
   const target = (index: number) =>
     setTarget((s) =>

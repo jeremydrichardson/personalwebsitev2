@@ -1,10 +1,9 @@
-import styles from "../styles/Home.module.css";
-import WpPost from "../components/WpPost";
-import { getPosts } from "../lib/wordpress";
-import { SiteNav } from "../components/SiteNav";
-import { Hero } from "../components/Hero";
-import { About } from "../components/About";
-import { Tech } from "../components/Tech";
+import styles from "../../styles/Home.module.css";
+import WpPost from "../../components/WpPost";
+import { getPosts } from "../../lib/wordpress";
+import { Hero } from "../../components/Hero";
+import { About } from "../../components/About";
+import { Tech } from "../../components/Tech";
 import { WP_REST_API_Posts } from "wp-types";
 
 export default async function Home() {
@@ -12,9 +11,6 @@ export default async function Home() {
 
   return (
     <>
-      <div className={styles.headerTest}>
-        <SiteNav />
-      </div>
       <div className={styles.container}>
         <Hero />
 
